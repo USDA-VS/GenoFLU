@@ -15,6 +15,8 @@ import time
 from collections import defaultdict
 from collections import Counter
 from datetime import datetime
+import subprocess
+import tempfile
 
 from Bio import SeqIO
 
@@ -59,8 +61,29 @@ class Blast_Fasta(bcolors):
         self.sample_name = sample_name
         self.blast_db = blast_db
         blastout_file = f'{sample_name}_blast_out.txt'
-        os.system(
-            f'blastn -query {FASTA_abs_path} -db {blast_db} -word_size 11 -out {blastout_file} -outfmt "{format}" -num_alignments {num_alignment} -num_threads={num_threads} 2> /dev/null')
+        cmd = [
+            'blastn',
+            '-query',
+            FASTA_abs_path,
+            '-db',
+            blast_db,
+            '-word_size',
+            '11',
+            '-out',
+            blastout_file,
+            '-outfmt',
+            format,
+            '-num_alignments',
+            str(num_alignment),
+            f'-num_threads={num_threads}',
+        ]
+        subprocess.run(
+            cmd,
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
         self.blastout_file = blastout_file
 
         blast_dict = defaultdict(list)
@@ -84,6 +107,7 @@ class Blast_Fasta(bcolors):
         top_hit_acc_norm = []
         norm_dict = {}
         descriptions = {}
+        fasta_dict = SeqIO.to_dict(SeqIO.parse(FASTA, "fasta"))
         for header, description in blast_dict.items():
             # Get accession frequencies
             acc_frequency.append(description[0][0])  # top hit, 1st item in hit
@@ -91,7 +115,6 @@ class Blast_Fasta(bcolors):
             for acc in acc_frequency:
                 acc_count[acc] += 1
             # Get FASTA sizes per accessions
-            fasta_dict = SeqIO.to_dict(SeqIO.parse(FASTA, "fasta"))
             seq_length = len(fasta_dict[header])
             top_hit_acc_norm.append((description[0][0], seq_length))
             acc_size_collection = defaultdict(list)
@@ -187,9 +210,32 @@ class GenoFLU():
         self.metadata_dict = metadata_dict
         self.metadata_format_string = metadata_format_string
 
+    def make_blast_db(self):
+        files = glob.glob(f"{self.FASTA_dir}/*.fasta")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with open(f"{tmp_dir}/blast_db.fasta", mode="w", encoding="utf8") as wh:
+                for file in files:
+                    with open(file, mode="r", encoding="utf8") as fh:
+                        wh.write(fh.read())
+            cmd = [
+                "makeblastdb",
+                "-dbtype",
+                "nucl",
+                "-out",
+                "hpai_geno_db",
+                "-title",
+                "hpai_geno_db",
+                "-in",
+                f"{tmp_dir}/blast_db.fasta",
+            ]
+            subprocess.run(
+                cmd,
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
     def blast_hpai_genomes(self,):
-        os.system(
-            f'cat {self.FASTA_dir}/*.fasta | makeblastdb -dbtype nucl -out hpai_geno_db -title hpai_geno_db > /dev/null 2>&1')
         blast_hpai_genotyping = Blast_Fasta(
             FASTA=self.FASTA_abs_path, format="6 qseqid qseq length nident pident mismatch evalue bitscore sacc stitle", num_alignment=1, blast_db='hpai_geno_db', num_threads=2)
 
@@ -380,6 +426,7 @@ if __name__ == "__main__":  # execute if directly access by the interpreter
         genoflu.get_metadata()
     except:
         pass
+    genoflu.make_blast_db()
     genoflu.blast_hpai_genomes()
 
     # Excel Stats
