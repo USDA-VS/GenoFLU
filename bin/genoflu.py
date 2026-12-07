@@ -107,6 +107,7 @@ class Blast_Fasta(bcolors):
         top_hit_acc_norm = []
         norm_dict = {}
         descriptions = {}
+        fasta_dict = SeqIO.to_dict(SeqIO.parse(FASTA, "fasta"))
         for header, description in blast_dict.items():
             # Get accession frequencies
             acc_frequency.append(description[0][0])  # top hit, 1st item in hit
@@ -114,7 +115,6 @@ class Blast_Fasta(bcolors):
             for acc in acc_frequency:
                 acc_count[acc] += 1
             # Get FASTA sizes per accessions
-            fasta_dict = SeqIO.to_dict(SeqIO.parse(FASTA, "fasta"))
             seq_length = len(fasta_dict[header])
             top_hit_acc_norm.append((description[0][0], seq_length))
             acc_size_collection = defaultdict(list)
