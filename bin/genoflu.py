@@ -61,8 +61,29 @@ class Blast_Fasta(bcolors):
         self.sample_name = sample_name
         self.blast_db = blast_db
         blastout_file = f'{sample_name}_blast_out.txt'
-        os.system(
-            f'blastn -query {FASTA_abs_path} -db {blast_db} -word_size 11 -out {blastout_file} -outfmt "{format}" -num_alignments {num_alignment} -num_threads={num_threads} 2> /dev/null')
+        cmd = [
+            'blastn',
+            '-query',
+            FASTA_abs_path,
+            '-db',
+            blast_db,
+            '-word_size',
+            '11',
+            '-out',
+            blastout_file,
+            '-outfmt',
+            format,
+            '-num_alignments',
+            str(num_alignment),
+            f'-num_threads={num_threads}',
+        ]
+        subprocess.run(
+            cmd,
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
         self.blastout_file = blastout_file
 
         blast_dict = defaultdict(list)
